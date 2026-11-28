@@ -52,7 +52,7 @@ function Invoke-DatAudit {
 
 function Read-DatSnapshot {
     param([string]$Path)
-    $snapshot = Get-Content -Raw -LiteralPath $Path -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    $snapshot = Get-Content -Raw -Encoding UTF8 -LiteralPath $Path -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
     if ($snapshot.SchemaVersion -ne 1 -or $snapshot.Checks -isnot [array] -or
         [string]::IsNullOrWhiteSpace($snapshot.Computer) -or -not $snapshot.CapturedUtc) {
         throw "Invalid or unsupported DAT snapshot: $Path"

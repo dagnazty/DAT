@@ -97,6 +97,11 @@ try {
         Assert (@($delta | Where-Object {$_.Check -eq 'Installed software' -and $_.Change -eq 'Added'}).Count -eq 1) 'Different uninstall view conflated'
         Assert (@($delta | Where-Object {$_.Check -like 'Startup*' -and $_.Change -eq 'Added'}).Count -eq 1) 'Startup addition missing'
         Assert (@($delta | Where-Object {$_.Check -eq 'Scheduled tasks' -and $_.Change -eq 'Changed'}).Count -eq 1) 'Changed task action missing'
+        $unicodeApp = 'Caf' + [char]0x00E9
+        ($inventoryAfter.Checks | Where-Object Id -eq 'InstalledSoftware').Rows[0].Name = $unicodeApp
+        [IO.File]::WriteAllText((Join-Path $dir 'unicode.json'), ($inventoryAfter | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
+        $unicodeDelta = & $entry -Baseline inventory-before.json -Current unicode.json
+        Assert (@($unicodeDelta | Where-Object {$_.After.Name -ceq $unicodeApp}).Count -eq 1) 'UTF-8 snapshot changed a non-ASCII software name'
         $after.Computer = 'different-host'
         $after | ConvertTo-Json -Depth 12 | Set-Content -Encoding UTF8 -LiteralPath wrong-host.json
         Assert-Throws { & $entry -Baseline baseline.json -Current wrong-host.json } '*same Windows computer*'
