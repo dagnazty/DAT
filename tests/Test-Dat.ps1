@@ -66,7 +66,9 @@ try {
         Assert (@($diff | Where-Object {$_.Check -match 'Defender' -and $_.Change -eq 'Not compared'}).Count -eq 1) 'Provider error compared as a valid result'
         Assert (@($diff | Where-Object {$_.Check -match 'Startup' -and $_.Change -eq 'Not compared'}).Count -eq 1) 'Missing section compared as empty'
         $raw = Get-Content -Raw raw.html
-        Assert ($raw -notmatch '<script>' -and $raw -match '&lt;script&gt;SECRET-INJECTION') 'HTML output not encoded'
+        # Windows PowerShell may JSON-escape angle brackets before HTML encoding.
+        $decoded = [System.Net.WebUtility]::HtmlDecode($raw) -replace '\\u003c','<' -replace '\\u003e','>'
+        Assert ($raw -notmatch '<script>' -and $decoded -match '<script>SECRET-INJECTION</script>') 'HTML output not encoded'
         $share = & $entry -Baseline baseline.json -Current current.json -HtmlPath share.html -Redacted
         Assert (((Get-Content -Raw share.html) + ($share | Out-String)) -notmatch 'SECRET-|0\.0\.0\.0') 'Redacted report leaked raw values'
         $inventoryBefore = Get-Content -Raw baseline.json | ConvertFrom-Json
