@@ -1,13 +1,11 @@
-function Get-SecurityUpdateStatus {
-    $defenderStatus = Get-MpComputerStatus | Select-Object -Property AMServiceEnabled, AntispywareEnabled
+function Get-DatDefender {
+    $status = Get-MpComputerStatus
+    if ($null -eq $status) { throw 'Defender did not return a status.' }
+    $status | Select-Object AMRunningMode, AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected
+}
 
-    $installedUpdates = Get-HotFix | Select-Object -Property Description, HotFixID, InstalledOn
-
-    $firewallStatus = Get-NetFirewallProfile | Select-Object -Property Name, Enabled
-
-    return [PSCustomObject]@{
-        DefenderStatus = $defenderStatus
-        InstalledUpdates = $installedUpdates
-        FirewallStatus = $firewallStatus
-    }
+function Get-DatFirewall {
+    $profiles = @(Get-NetFirewallProfile)
+    if (-not $profiles.Count) { throw 'No firewall profiles returned.' }
+    $profiles | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction
 }

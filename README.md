@@ -1,30 +1,44 @@
-# DAT
-dag's Audit Tool is a PowerShell script designed for in-depth auditing of various system components in a Windows environment. Key features include:
+# DAT · Dag's Audit Tool
 
-    - Operating System Information: Captures details like OS version, architecture, and installation date.
-    - CPU Information: Gathers data about the CPU, such as name, number of cores, and clock speed.
-    - Memory Information: Reports on total physical memory.
-    - Disk Information: Details about logical disks including size and free space.
-    - Network Information: Network configuration details including IP addresses and subnets.
-    - User Accounts: Information on user accounts present on the system.
-    - System Services: Lists running services.
-    - Installed Software: Details of software installed on the system.
-    - Hardware Inventory: Comprehensive hardware details including graphics cards, sound devices, network adapters, and USB devices.
-    - Software Licensing: Licensing status of Windows and Office products.
-    - Event Log Summary: The latest entries from System and Application logs.
-    - Security and Update Status: Status of Windows Defender, installed updates, and firewall.
-    - Backup Status: Information about system backup status and history.
-    - Open Network Ports: Details of currently open network ports.
-    - User Groups: Lists users and their group memberships.
-    - Scan for Suspicious Registry Entries: Checks for specific suspicious entries in the Windows registry.
-    - HDD/SSD Health: Basic health check of HDD/SSD using available system data.
+Read-only auditing for local Windows machines. Run a single check, take a full snapshot, or compare two snapshots to see what changed. No agent, network scan, upload, or registry changes.
 
->[!IMPORTANT]
->Disclaimer: This tool is provided 'as is', without warranty of any kind.
+## Quick start
 
-## EXAMPLE
-    To start the interactive audit tool, run the script from PowerShell:
-    .\dat_main.ps1
+Run from Windows PowerShell 5.1 or PowerShell 7 on 64-bit Windows:
 
-## License
-This project is licensed under the MIT License - see the [LICENSE.md](https://github.com/dagnazty/dags-audit-tool/blob/main/LICENSE) file for details
+```powershell
+# Interactive menu. Use 23 for Full audit, 24 to save, and 25 to compare.
+.\dat_main.ps1
+
+# Only check the security and endpoint collectors listed here.
+.\dat_main.ps1 -Audit -Section Defender,Firewall,TcpListeners,UdpBindings
+
+# Save a baseline, then run again later to produce a current snapshot.
+.\dat_main.ps1 -Audit -SnapshotPath .\baseline.json
+.\dat_main.ps1 -Audit -SnapshotPath .\current.json
+
+# Compare the same machine over time and save a shareable summary.
+.\dat_main.ps1 -Baseline .\baseline.json -Current .\current.json -HtmlPath .\changes.html -Redacted
+```
+
+A one-off audit can also produce HTML: `-Audit -HtmlPath .\audit.html -Redacted`. Output files must be new; DAT will not overwrite an existing baseline. Snapshots can be compared on any platform with PowerShell 7.
+
+## What DAT checks
+
+The menu covers OS, CPU, memory, disks, local accounts and groups, adapters, services, installed software, hardware, licensing, Windows event logs, Defender and firewall, performance, uptime, processes, hotfixes, drivers, Windows Server Backup, TCP listeners, UDP bindings, registry startup entries, scheduled tasks, and physical disk health.
+
+A comparison focuses on software additions, removals and changes; Defender and firewall settings; listening endpoints and their owning process names; Run/RunOnce entries; and scheduled-task actions. It ignores process-ID churn. A bound port does not prove remote reachability, and a startup entry is an inventory item, not a malware verdict.
+
+- **Collected**: the provider returned successfully, possibly with zero records. This is not a security pass.
+- **Not checked**: the command failed or the provider is unavailable. Some checks need elevated rights or optional Windows components. Uncollected or missing sections are shown as **Not compared**.
+- Software inventory uses the local-machine native and 32-bit uninstall keys and the current user’s uninstall key. Portable software, other users' private installs, and some Store apps may not appear.
+- Raw JSON and ordinary HTML can contain hostnames, IPs, account names, command arguments and event text. Keep them private. `-Redacted` emits counts and categories only in the HTML and console output; it **does not redact** a JSON snapshot requested in the same command.
+
+## Test
+
+```powershell
+.\tests\Test-Dat.ps1       # Mocked end-to-end checks using the actual entry point
+.\tests\Test-Dat.ps1 -Live # Add read-only checks against Windows providers
+```
+
+[MIT License](LICENSE). Provided as-is without warranty.
