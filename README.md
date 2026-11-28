@@ -27,6 +27,8 @@ A one-off audit can also produce HTML: `-Audit -HtmlPath .\audit.html -Redacted`
 
 The menu covers OS, CPU, memory, disks, local accounts and groups, adapters, services, installed software, hardware, licensing, Windows event logs, Defender and firewall, performance, uptime, processes, hotfixes, drivers, Windows Server Backup, TCP listeners, UDP bindings, registry startup entries, scheduled tasks, and physical disk health.
 
+Capture both snapshots under the same Windows account with comparable privileges. If the accounts differ or an older snapshot has no account marker, DAT skips current-user software and startup changes but still compares machine-wide entries. The private JSON stores an account fingerprint; HTML and redacted console output omit it.
+
 A comparison focuses on software additions, removals and changes; Defender and firewall settings; listening endpoints and their owning process names; Run/RunOnce entries; and scheduled-task actions. It ignores process-ID churn. A bound port does not prove remote reachability, and a startup entry is an inventory item, not a malware verdict.
 
 - **Collected**: the provider returned successfully, possibly with zero records. This is not a security pass.

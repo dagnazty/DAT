@@ -38,6 +38,22 @@ function Invoke-DatCheck {
     }
 }
 
+function Get-DatAccountScope {
+    try {
+        $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        try { $sid = $identity.User.Value } finally { $identity.Dispose() }
+        if (-not $sid) { return }
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $inputBytes = [Text.Encoding]::UTF8.GetBytes($env:COMPUTERNAME.ToUpperInvariant() + ':' + $sid)
+            [BitConverter]::ToString($sha.ComputeHash($inputBytes)).Replace('-', '').ToLowerInvariant()
+        } finally { $sha.Dispose() }
+    } catch {
+        # A missing account marker is handled conservatively by the comparator.
+        return
+    }
+}
+
 function Invoke-DatAudit {
     param([string[]]$Section)
     foreach ($name in $Section) {
@@ -46,6 +62,7 @@ function Invoke-DatAudit {
     $definitions = $script:DatChecks | Where-Object { -not $Section -or $_.Id -in $Section }
     [pscustomobject]@{
         SchemaVersion=1; Computer=$env:COMPUTERNAME; CapturedUtc=[DateTime]::UtcNow.ToString('o')
+        AccountScope=Get-DatAccountScope
         Checks=@($definitions | ForEach-Object { Invoke-DatCheck $_ })
     }
 }
@@ -93,6 +110,8 @@ function Get-DatDiffSignature {
 function Compare-DatSnapshots {
     param($Before, $After)
     if ($Before.Computer -ne $After.Computer) { throw 'Snapshots must be from the same Windows computer.' }
+    $sameAccount = $Before.AccountScope -is [string] -and $Before.AccountScope -cmatch '^[0-9a-f]{64}$' -and
+        $Before.AccountScope -ceq $After.AccountScope
     foreach ($def in $script:DatChecks | Where-Object { $_.ContainsKey('Diff') }) {
         $old = $Before.Checks | Where-Object Id -eq $def.Id
         $new = $After.Checks | Where-Object Id -eq $def.Id
@@ -100,8 +119,20 @@ function Compare-DatSnapshots {
             [pscustomobject]@{ Check=$def.Label; Change='Not compared'; Before=$null; After=$null }
             continue
         }
-        $left = Get-DatRowGroups $old.Rows $def.Diff
-        $right = Get-DatRowGroups $new.Rows $def.Diff
+        $oldRows = $old.Rows
+        $newRows = $new.Rows
+        if (-not $sameAccount -and $def.Id -in 'InstalledSoftware','StartupRegistry') {
+            [pscustomobject]@{ Check="$($def.Label) (current user)"; Change='Not compared'; Before=$null; After=$null }
+            if ($def.Id -eq 'InstalledSoftware') {
+                $oldRows = @($oldRows | Where-Object Scope -eq 'Machine')
+                $newRows = @($newRows | Where-Object Scope -eq 'Machine')
+            } else {
+                $oldRows = @($oldRows | Where-Object Location -like 'HKLM:*')
+                $newRows = @($newRows | Where-Object Location -like 'HKLM:*')
+            }
+        }
+        $left = Get-DatRowGroups $oldRows $def.Diff
+        $right = Get-DatRowGroups $newRows $def.Diff
         $keys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         $keys.UnionWith($left.Keys); $keys.UnionWith($right.Keys)
         foreach ($key in ($keys | Sort-Object -CaseSensitive)) {

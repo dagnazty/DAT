@@ -73,6 +73,8 @@ try {
         Assert (((Get-Content -Raw share.html) + ($share | Out-String)) -notmatch 'SECRET-|0\.0\.0\.0') 'Redacted report leaked raw values'
         $inventoryBefore = Get-Content -Raw baseline.json | ConvertFrom-Json
         $inventoryAfter = Get-Content -Raw baseline.json | ConvertFrom-Json
+        $inventoryBefore.AccountScope = 'a' * 64
+        $inventoryAfter.AccountScope = 'a' * 64
         $inventoryBefore.Checks += [pscustomobject]@{Id='InstalledSoftware';Status='Collected';Rows=@(
             [pscustomobject]@{Scope='Machine';View='Native';Entry='app-1';Name='App';Version='1'}
         )}
@@ -82,7 +84,7 @@ try {
         )}
         $inventoryBefore.Checks += [pscustomobject]@{Id='StartupRegistry';Status='Collected';Rows=@()}
         $inventoryAfter.Checks += [pscustomobject]@{Id='StartupRegistry';Status='Collected';Rows=@(
-            [pscustomobject]@{Location='HKCU';Name='Fixture';Command='example.exe'}
+            [pscustomobject]@{Location='HKCU:\Software';Name='Fixture';Command='example.exe'}
         )}
         $inventoryBefore.Checks += [pscustomobject]@{Id='ScheduledTasks';Status='Collected';Rows=@(
             [pscustomobject]@{Path='root';Name='Fixture';Enabled=$true;Actions=@([pscustomobject]@{Execute='first.exe'})}
@@ -102,6 +104,24 @@ try {
         [IO.File]::WriteAllText((Join-Path $dir 'unicode.json'), ($inventoryAfter | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
         $unicodeDelta = & $entry -Baseline inventory-before.json -Current unicode.json
         Assert (@($unicodeDelta | Where-Object {$_.After.Name -ceq $unicodeApp}).Count -eq 1) 'UTF-8 snapshot changed a non-ASCII software name'
+        $inventoryAfter.AccountScope = 'b' * 64
+        ($inventoryAfter.Checks | Where-Object Id -eq Firewall).Rows[0].Enabled = $false
+        ($inventoryAfter.Checks | Where-Object Id -eq 'InstalledSoftware').Rows += [pscustomobject]@{
+            Scope='Current user';View='Native';Entry='different-account';Name='SECRET-OTHER-ACCOUNT';Version='1'
+        }
+        $inventoryAfter | ConvertTo-Json -Depth 12 | Set-Content another-account.json
+        $accountDelta = @(& $entry -Baseline inventory-before.json -Current another-account.json)
+        Assert (@($accountDelta | Where-Object {$_.Check -like '*(current user)'}).Count -eq 2) 'Incomparable account scopes not identified'
+        Assert (@($accountDelta | Where-Object {$_.Check -like 'Startup*' -and $_.Change -eq 'Added'}).Count -eq 0) 'False user startup addition'
+        Assert (($accountDelta | ConvertTo-Json -Depth 12) -notmatch 'SECRET-OTHER-ACCOUNT') 'False user software addition'
+        Assert (@($accountDelta | Where-Object {$_.Check -eq 'Installed software' -and $_.Change -eq 'Changed'}).Count -eq 1) 'Machine software change lost'
+        Assert (@($accountDelta | Where-Object {$_.Check -like '*Firewall*' -and $_.Change -eq 'Changed'}).Count -eq 1) 'Firewall change lost'
+        & $entry -Baseline inventory-before.json -Current another-account.json -HtmlPath account-share.html -Redacted | Out-Null
+        Assert ((Get-Content -Raw account-share.html) -notmatch ('SECRET-OTHER-ACCOUNT|' + ('a' * 64) + '|' + ('b' * 64))) 'Account data leaked into share output'
+        $inventoryAfter.PSObject.Properties.Remove('AccountScope')
+        $inventoryAfter | ConvertTo-Json -Depth 12 | Set-Content no-account.json
+        $legacyDelta = @(& $entry -Baseline inventory-before.json -Current no-account.json)
+        Assert (@($legacyDelta | Where-Object {$_.Check -like '*(current user)'}).Count -eq 2) 'Legacy account scope was not skipped'
         $after.Computer = 'different-host'
         $after | ConvertTo-Json -Depth 12 | Set-Content -Encoding UTF8 -LiteralPath wrong-host.json
         Assert-Throws { & $entry -Baseline baseline.json -Current wrong-host.json } '*same Windows computer*'
@@ -119,6 +139,7 @@ try {
             Assert ($check.Status -eq 'Collected') "Live Windows check $($check.Id) failed: $($check.Note)"
         }
         Assert (($audit.Checks | Where-Object Id -eq CPUInfo).Rows.Count -gt 0) 'No Windows CPU recorded'
+        Assert ($audit.AccountScope -cmatch '^[0-9a-f]{64}$') 'Live account fingerprint was unavailable'
     }
 } finally {
     $env:OS = $previousOS
