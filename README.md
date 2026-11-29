@@ -133,11 +133,21 @@ The legacy CLI menu still includes its existing CSV export at **24**. Open the n
 
 ### Compare snapshots in Mayhem's GUI
 
-1. Open **Compare** and use **Capture snapshot** before and after a change, or browse to two existing DAT JSON snapshots. The first capture fills **Baseline** and the next fills **Current**. Captures run only the seven comparable checks.
+1. Open **Compare** and use **Capture snapshot** before and after a change, or browse to two existing DAT JSON snapshots. The first capture fills **Baseline** and the next fills **Current**. Captures run only the eight comparable checks.
 2. Click **Compare**. Filter by Added, Removed, Changed, or Not compared, and select a finding to see its baseline and current values.
 3. Use **Export redacted HTML** for a counts-only copy of the entire comparison. The export does not include raw findings, host or account identity, or file paths; the on-screen filter does not limit the export.
 
 Keep raw JSON snapshots private. Neither capture nor comparison sends alerts, changes the scheduler, or updates audit history. Use new output filenames; existing files are not overwritten.
+
+### Scheduled Compare (Mayhem)
+
+1. Capture a known-good snapshot in **Compare**. In **Scheduled Compare**, use **Use Compare baseline** or browse to that snapshot.
+2. Choose local checks and click **Run now (preview)**. This reads current settings without saving a job, state, or alerts. The result separates collected checks, change counts, and sections that could not be compared.
+3. Pick daily or weekly (including the day) and a local time, then **Create schedule**. It pins a private copy under your own Local AppData and creates a new Windows task without replacing existing tasks. Keep DAT in its current folder. The task runs under your Windows account only while signed in; missing permissions show as unavailable, not as removals.
+4. **Record local change alerts** is off by default. Enable it if you want the most recent new drift displayed in the tab after refreshing. There is no email, webhook, or automatic repair. Identical drift does not raise another alert unless conditions first return to the baseline or change again. Last-run summaries and alerts contain counts, not raw details; the pinned snapshot remains private.
+5. Use **Pause**, **Resume**, or **Remove schedule** in Scheduled Compare to manage that job, without changing existing legacy audits. Removing a Windows task leaves the pinned baseline and last-run record in Local AppData; remove that job's folder separately if you no longer need the private files.
+
+Direct Administrators membership uses the built-in group SID (it does not expand domain or nested group membership). Firewall still means local profile settings, not effective policy. Scheduled-task changes remain available in manual Compare so DAT does not alert on its own new schedule. Legacy audit jobs are not rewritten automatically; newly saved legacy schedules use a corrected check-list argument.
 
 ### **Standalone Function Usage**
 

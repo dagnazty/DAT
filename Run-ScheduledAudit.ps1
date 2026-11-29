@@ -6,7 +6,8 @@ param (
     [string]$HtmlPath = "",
     [switch]$EnableEmailAlerts,
     [string[]]$AlertChannels = @("EventLog"),
-    [string[]]$EnabledChecks = @("SystemUptime", "PerformanceMetrics", "SecurityUpdateStatus")
+    [string[]]$EnabledChecks = @("SystemUptime", "PerformanceMetrics", "SecurityUpdateStatus"),
+    [string]$EnabledChecksCsv
 )
 
 # Ensure output directory exists
@@ -60,6 +61,17 @@ $functionMap = @{
     "SharesAudit" = "Get-SharesAudit"
 }
 
+# Legacy callers may still pass an actual PowerShell array in-process.
+if ($PSBoundParameters.ContainsKey('EnabledChecksCsv')) {
+    if ($PSBoundParameters.ContainsKey('EnabledChecks') -or $EnabledChecksCsv -cnotmatch '^[A-Za-z][A-Za-z0-9]*(,[A-Za-z][A-Za-z0-9]*)*$') {
+        throw 'Invalid scheduled check selection.'
+    }
+    $EnabledChecks = $EnabledChecksCsv -split ','
+    foreach ($id in $EnabledChecks) {
+        if (-not $functionMap.ContainsKey($id)) { throw "Unknown scheduled check: $id" }
+    }
+}
+
 # Load required functions
 foreach ($check in $EnabledChecks) {
     if ($functionMap.ContainsKey($check)) {
@@ -77,6 +89,8 @@ $runIdentifier = "${TaskName}_$timestamp"
 # Initialize results collection
 $auditResults = @{}
 $alertsTriggered = @()
+$collectedChecks = 0
+$failedChecks = 0
 
 Write-Host "Starting scheduled audit: $TaskName at $(Get-Date)"
 
@@ -88,7 +102,10 @@ foreach ($check in $EnabledChecks) {
         $functionName = $functionMap[$check]
 
         # Execute the function
-        $result = & $functionName
+        $result = & {
+            $ErrorActionPreference = 'Stop'
+            & $functionName
+        }
 
         # Store result
         $auditResults[$check] = $result
@@ -196,11 +213,13 @@ foreach ($check in $EnabledChecks) {
             }
         }
 
+        $collectedChecks++
         if (-not $alertTriggered) {
             Write-Host "[OK] $check completed successfully"
         }
 
     } catch {
+        $failedChecks++
         Write-Error "Failed to execute $check`: $_"
         $auditResults[$check] = [PSCustomObject]@{
             Error = $_.Exception.Message
@@ -262,7 +281,7 @@ if ($alertsTriggered -and ($EnableEmailAlerts -or $AlertChannels)) {
 }
 
 # Log completion
-$completionMessage = "Scheduled audit '$TaskName' completed at $(Get-Date). Processed $($EnabledChecks.Count) checks."
+$completionMessage = "Scheduled audit '$TaskName' completed at $(Get-Date). Collected $collectedChecks of $($EnabledChecks.Count) requested checks; $failedChecks failed."
 if ($alertsTriggered) {
     $completionMessage += " $($alertsTriggered.Count) alerts triggered."
 }
@@ -283,4 +302,5 @@ if ($oldFiles) {
     Write-Host "Cleaned up $($oldFiles.Count) old files"
 }
 
-Write-Host "Scheduled audit completed successfully."
+if ($failedChecks) { Write-Warning "Scheduled audit completed with failed checks." }
+else { Write-Host "Scheduled audit completed successfully." }

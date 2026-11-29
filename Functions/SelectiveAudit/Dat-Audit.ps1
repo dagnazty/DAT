@@ -22,6 +22,7 @@ $script:DatChecks = @(
     @{ Number=19; Id='TcpListeners'; Label='Listening TCP endpoints'; Run={ Get-DatBoundEndpoints TCP }; Diff=@('Address','Port','ProcessName') }
     @{ Number=19; Id='UdpBindings'; Label='Bound UDP endpoints'; Run={ Get-DatBoundEndpoints UDP }; Diff=@('Address','Port','ProcessName') }
     @{ Number=20; Id='UserGroups'; Label='Local group membership'; Run={ Get-UserGroupMemberships } }
+    @{ Number=20; Id='LocalAdministrators'; Label='Direct local Administrators members'; Run={ Get-DatLocalAdministrators }; Diff=@('Sid'); OptionalDiff=$true }
     @{ Number=21; Id='StartupRegistry'; Label='Startup registry entries'; Run={ Get-DatStartupRegistry }; Diff=@('Location','Name') }
     @{ Number=21; Id='ScheduledTasks'; Label='Scheduled tasks'; Run={ Get-DatScheduledTasks }; Diff=@('Path','Name') }
     @{ Number=22; Id='DiskHealth'; Label='Disk health'; Run={ Get-DiskHealth } }
@@ -108,13 +109,15 @@ function Get-DatDiffSignature {
 }
 
 function Compare-DatSnapshots {
-    param($Before, $After)
+    param($Before, $After, [string[]]$Section)
     if ($Before.Computer -ne $After.Computer) { throw 'Snapshots must be from the same Windows computer.' }
     $sameAccount = $Before.AccountScope -is [string] -and $Before.AccountScope -cmatch '^[0-9a-f]{64}$' -and
         $Before.AccountScope -ceq $After.AccountScope
     foreach ($def in $script:DatChecks | Where-Object { $_.ContainsKey('Diff') }) {
         $old = $Before.Checks | Where-Object Id -eq $def.Id
         $new = $After.Checks | Where-Object Id -eq $def.Id
+        if ($Section -and $def.Id -notin $Section) { continue }
+        if (-not $Section -and $def.OptionalDiff -and -not $old -and -not $new) { continue }
         if ($old.Status -ne 'Collected' -or $new.Status -ne 'Collected') {
             [pscustomobject]@{ Check=$def.Label; Change='Not compared'; Before=$null; After=$null }
             continue
