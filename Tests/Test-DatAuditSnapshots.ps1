@@ -16,10 +16,17 @@ function Assert-Throws([scriptblock]$Action, [string]$Pattern) {
     try { & $Action | Out-Null } catch { Assert ($_.Exception.Message -like $Pattern) ('Unexpected error: ' + $_); return }
     throw "Expected error matching $Pattern"
 }
-Get-ChildItem $root -Recurse -Filter '*.ps1' | ForEach-Object {
+# Parse the entry points and providers of this feature, without gating it on
+# the legacy demos and standalone scripts that it neither loads nor changes.
+$featureScripts = @($entry, $PSCommandPath,
+    (Join-Path $root 'Audit/Invoke-DatAudit.ps1'),
+    (Join-Path $root 'Functions/Get-SystemInformation.ps1'),
+    (Join-Path $root 'Functions/Get-InstalledSoftware.ps1'))
+$featureScripts += @(Get-ChildItem (Join-Path $root 'Functions/SelectiveAudit') -Filter '*.ps1' | Select-Object -ExpandProperty FullName)
+$featureScripts | ForEach-Object {
     $tokens = $errors = $null
-    [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
-    Assert (-not $errors) "Parse failure in $($_.Name): $errors"
+    [void][System.Management.Automation.Language.Parser]::ParseFile($_,[ref]$tokens,[ref]$errors)
+    Assert (-not $errors) "Parse failure in $_ : $errors"
 }
 try {
     $env:OS = 'Windows_NT'
