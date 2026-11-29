@@ -131,6 +131,14 @@ The legacy CLI menu still includes its existing CSV export at **24**. Open the n
 - Use comparable privileges on the same PC for both captures. Current-user software and startup changes require a matching account marker; machine-level checks remain comparable without it.
 - Raw JSON and ordinary HTML contain private machine details. The redacted HTML and console summaries show counts, not inventory values. These snapshot commands do not send alerts or modify the existing GUI, scheduler, or audit history.
 
+### Compare snapshots in Mayhem's GUI
+
+1. Open **Compare** and use **Capture snapshot** before and after a change, or browse to two existing DAT JSON snapshots. The first capture fills **Baseline** and the next fills **Current**. Captures run only the seven comparable checks.
+2. Click **Compare**. Filter by Added, Removed, Changed, or Not compared, and select a finding to see its baseline and current values.
+3. Use **Export redacted HTML** for a counts-only copy of the entire comparison. The export does not include raw findings, host or account identity, or file paths; the on-screen filter does not limit the export.
+
+Keep raw JSON snapshots private. Neither capture nor comparison sends alerts, changes the scheduler, or updates audit history. Use new output filenames; existing files are not overwritten.
+
 ### **Standalone Function Usage**
 
 #### Run a single function:

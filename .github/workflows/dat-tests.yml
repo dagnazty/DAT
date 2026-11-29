@@ -16,3 +16,9 @@ jobs:
       - name: Windows PowerShell 5.1
         shell: powershell
         run: ./Tests/Test-DatAuditSnapshots.ps1 -Live
+      - name: Compare tab (PowerShell 7)
+        shell: pwsh
+        run: ./Tests/Test-DatCompareTab.ps1 -WinForms
+      - name: Compare tab (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./Tests/Test-DatCompareTab.ps1 -WinForms
