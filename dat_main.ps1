@@ -1,22 +1,39 @@
-. ".\Functions\Export-ToCSV.ps1"
-. ".\Functions\Get-PerformanceMetrics.ps1"
-. ".\Functions\Get-SystemUptime.ps1"
-. ".\Functions\Get-RunningProcesses.ps1"
-. ".\Functions\Get-WindowsUpdateHistory.ps1"
-. ".\Functions\Get-DriversInformation.ps1"
-. ".\Functions\Get-HardwareInventory.ps1"
-. ".\Functions\Get-SoftwareLicensing.ps1"
-. ".\Functions\Get-SystemInformation.ps1"
-. ".\Functions\Get-SecurityUpdateStatus.ps1"
-. ".\Functions\Get-EventLogSummary.ps1"
-. ".\Functions\Format-AndLogInformation.ps1"
-. ".\Functions\LogAndDisplay.ps1"
-. ".\Functions\Get-BackupStatus.ps1"
-. ".\Functions\Get-OpenPorts.ps1"
-. ".\Functions\Get-UserGroups.ps1"
-. ".\Functions\Scan-SuspiciousRegistryEntries.ps1"
-. ".\Functions\Get-DiskHealth.ps1"
-. ".\Functions\Get-Configuration.ps1"
+[CmdletBinding(DefaultParameterSetName='Menu')]
+param(
+    [Parameter(Mandatory,ParameterSetName='Audit')][switch]$Audit,
+    [Parameter(ParameterSetName='Audit')][string[]]$Section,
+    [Parameter(ParameterSetName='Audit')][string]$SnapshotPath,
+    [Parameter(Mandatory,ParameterSetName='Compare')][string]$Baseline,
+    [Parameter(Mandatory,ParameterSetName='Compare')][string]$Current,
+    [Parameter(ParameterSetName='Audit')][Parameter(ParameterSetName='Compare')][string]$HtmlPath,
+    [Parameter(ParameterSetName='Audit')][Parameter(ParameterSetName='Compare')][switch]$Redacted
+)
+
+# Preserve Mayhem's original menu when invoked without audit or comparison flags.
+if ($PSCmdlet.ParameterSetName -ne 'Menu') {
+    & (Join-Path $PSScriptRoot 'Audit/Invoke-DatAudit.ps1') @PSBoundParameters
+    return
+}
+
+. (Join-Path $PSScriptRoot 'Functions/Export-ToCSV.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-PerformanceMetrics.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-SystemUptime.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-RunningProcesses.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-WindowsUpdateHistory.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-DriversInformation.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-HardwareInventory.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-SoftwareLicensing.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-SystemInformation.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-SecurityUpdateStatus.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-EventLogSummary.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Format-AndLogInformation.ps1')
+. (Join-Path $PSScriptRoot 'Functions/LogAndDisplay.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-BackupStatus.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-OpenPorts.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-UserGroups.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Scan-SuspiciousRegistryEntries.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-DiskHealth.ps1')
+. (Join-Path $PSScriptRoot 'Functions/Get-Configuration.ps1')
 
 function Show-Menu {
     param (
@@ -49,6 +66,7 @@ function Show-Menu {
     Write-Host "22: HDD/SSD Health"
     Write-Host "23: Full System Audit"
     Write-Host "24: Run All Functions (CSV Export)"
+    Write-Host "25: Selective Audit, Save or Compare Snapshots"
     Write-Host "Q: Quit"
 }
 
@@ -57,7 +75,7 @@ function Run-InteractiveAudit {
     $CsvExportMode = $false
     $CsvBasePath = "$env:USERPROFILE\Documents\SystemAudit_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
 
-    do {
+    :AuditMenu do {
         Show-Menu
         $input = Read-Host "Please make a selection"
         switch ($input) {
@@ -229,6 +247,10 @@ function Run-InteractiveAudit {
                 LogAndDisplay (Scan-SuspiciousRegistryEntries)
                 Write-Host "Gathering Disk Health..."
                 LogAndDisplay (Get-DiskHealth)
+            }
+            '25' {
+                & (Join-Path $PSScriptRoot 'Audit/Invoke-DatAudit.ps1')
+                continue AuditMenu
             }
             'Q' {
                 return

@@ -115,6 +115,22 @@ The Advanced GUI provides easy access to all features through 4 organized tabs:
 .\dat_main.ps1
 ```
 
+### Selective audits and before/after snapshots
+
+The legacy CLI menu still includes its existing CSV export at **24**. Open the new selective audit menu with **25**, or run these commands from PowerShell:
+
+```powershell
+.\dat_main.ps1 -Audit -Section Defender,Firewall,TcpListeners,UdpBindings
+.\dat_main.ps1 -Audit -SnapshotPath .\baseline.json
+.\dat_main.ps1 -Audit -SnapshotPath .\current.json
+.\dat_main.ps1 -Baseline .\baseline.json -Current .\current.json -HtmlPath .\changes.html -Redacted
+```
+
+- Selective audit runs only the requested sections. A missing or failing Windows provider is labeled **Not checked**. Collection requires Windows; comparing saved snapshots does not.
+- The diff covers software, Defender, local Windows Firewall profile settings, listening TCP and bound UDP endpoints, Run/RunOnce entries, and scheduled-task actions. It ignores process-ID churn. The firewall check reads locally saved enabled/default inbound/default outbound settings (`PersistentStore`), not effective Group Policy or individual rules. A bound port does not prove remote reachability.
+- Use comparable privileges on the same PC for both captures. Current-user software and startup changes require a matching account marker; machine-level checks remain comparable without it.
+- Raw JSON and ordinary HTML contain private machine details. The redacted HTML and console summaries show counts, not inventory values. These snapshot commands do not send alerts or modify the existing GUI, scheduler, or audit history.
+
 ### **Standalone Function Usage**
 
 #### Run a single function:
