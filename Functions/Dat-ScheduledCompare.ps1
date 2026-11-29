@@ -40,6 +40,15 @@ function Get-DatCompareFingerprint([string]$Text) {
     finally { $sha.Dispose() }
 }
 
+function Get-DatCompareFileHash([string]$Path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try { [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+        finally { $stream.Dispose() }
+    } finally { $sha.Dispose() }
+}
+
 function Assert-DatCompareSection([string[]]$Section) {
     $ids = @(Get-DatCompareChecks | ForEach-Object { $_.Id })
     if (-not $Section.Count -or @($Section | Sort-Object -Unique).Count -ne $Section.Count) {
@@ -174,7 +183,7 @@ function New-DatCompareSchedule {
         Write-DatCompareJson $pinned $baseline
         $job = [pscustomobject]@{
             Version=1; TaskName=$taskName; Frequency=$Frequency; Time=$Time; Day=$Day
-            Sections=$Section; LocalAlerts=[bool]$LocalAlerts; BaselineHash=(Get-FileHash -LiteralPath $pinned).Hash
+            Sections=$Section; LocalAlerts=[bool]$LocalAlerts; BaselineHash=(Get-DatCompareFileHash $pinned)
         }
         Write-DatCompareJson (Join-Path $dir 'job.json') $job
         # No -Force, no credential storage, and no immediate run.

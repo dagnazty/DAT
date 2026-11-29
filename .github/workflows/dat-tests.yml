@@ -26,5 +26,6 @@ jobs:
         shell: pwsh
         run: ./Tests/Test-DatScheduledCompare.ps1 -WindowsIntegration
       - name: Scheduled Compare (Windows PowerShell 5.1)
+        if: success() || failure()
         shell: powershell
         run: ./Tests/Test-DatScheduledCompare.ps1 -WindowsIntegration

@@ -28,7 +28,7 @@ try {
         if ($job.Version -ne 1 -or $job.LocalAlerts -isnot [bool] -or $job.Sections -isnot [array] -or $job.Sections -contains 'ScheduledTasks') {
             throw 'The schedule configuration is invalid.'
         }
-        if ((Get-FileHash -LiteralPath $pinned).Hash -cne $job.BaselineHash) {
+        if ((Get-DatCompareFileHash $pinned) -cne $job.BaselineHash) {
             throw 'The pinned baseline changed. Re-create the schedule with the intended baseline.'
         }
         $before = Read-DatSnapshot $pinned

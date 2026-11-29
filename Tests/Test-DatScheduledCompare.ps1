@@ -30,6 +30,9 @@ function New-Snapshot($Checks,$Account=('a' * 64),$Computer='PRIVATE-HOST') {
 function Invoke-NativeAction([string]$Executable,[string]$Arguments) {
     $start = [Diagnostics.ProcessStartInfo]::new($Executable,$Arguments)
     $start.UseShellExecute = $false
+    # When invoked by pwsh, don't pass its module path to the Windows PowerShell child.
+    # Task Scheduler starts a fresh native host rather than nesting it inside pwsh.
+    $start.EnvironmentVariables.Remove('PSModulePath')
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
     $process = [Diagnostics.Process]::Start($start)
