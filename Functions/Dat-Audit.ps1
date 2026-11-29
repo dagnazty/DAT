@@ -12,7 +12,7 @@ $script:DatChecks = @(
     @{ Number=10; Id='SoftwareLicensing'; Label='Licensing'; Run={ Get-SoftwareLicensing } }
     @{ Number=11; Id='EventLogSummary'; Label='Event log warnings and errors'; Run={ Get-EventLogSummary } }
     @{ Number=12; Id='Defender'; Label='Microsoft Defender'; Run={ Get-DatDefender }; Diff=@() }
-    @{ Number=12; Id='Firewall'; Label='Windows Firewall profiles'; Run={ Get-DatFirewall }; Diff=@('Name') }
+    @{ Number=12; Id='Firewall'; Label='Local Windows Firewall profile settings (PersistentStore)'; Run={ Get-DatFirewall }; Diff=@('Name') }
     @{ Number=13; Id='PerformanceMetrics'; Label='Performance'; Run={ Get-PerformanceMetrics } }
     @{ Number=14; Id='SystemUptime'; Label='Uptime'; Run={ Get-SystemUptime | Select-Object TotalHours } }
     @{ Number=15; Id='RunningProcesses'; Label='Running processes'; Run={ Get-RunningProcesses } }

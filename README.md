@@ -29,7 +29,7 @@ The menu covers OS, CPU, memory, disks, local accounts and groups, adapters, ser
 
 Capture both snapshots under the same Windows account with comparable privileges. If the accounts differ or an older snapshot has no account marker, DAT skips current-user software and startup changes but still compares machine-wide entries. The private JSON stores an account fingerprint; HTML and redacted console output omit it.
 
-A comparison focuses on software additions, removals and changes; Defender and firewall settings; listening endpoints and their owning process names; Run/RunOnce entries; and scheduled-task actions. It ignores process-ID churn. A bound port does not prove remote reachability, and a startup entry is an inventory item, not a malware verdict.
+A comparison focuses on software additions, removals and changes; Defender and local Windows Firewall profile settings; listening endpoints and their owning process names; Run/RunOnce entries; and scheduled-task actions. It ignores process-ID churn. The firewall check compares the locally saved profile enabled state and default inbound/outbound actions (`PersistentStore`), not the effective policy that includes Group Policy (`ActiveStore`) or individual firewall rules. A bound port does not prove remote reachability, and a startup entry is an inventory item, not a malware verdict.
 
 - **Collected**: the provider returned successfully, possibly with zero records. This is not a security pass.
 - **Not checked**: the command failed or the provider is unavailable. Some checks need elevated rights or optional Windows components. Uncollected or missing sections are shown as **Not compared**.

@@ -30,7 +30,10 @@ try {
         [pscustomobject]@{Name='Test CPU';NumberOfCores=4;MaxClockSpeed=1234}
     }
     function Get-MpComputerStatus { Write-Error 'SECRET-DEFENDER-ERROR' }
-    function Get-NetFirewallProfile { [pscustomobject]@{Name='Public';Enabled=$true} }
+    function Get-NetFirewallProfile([string]$PolicyStore) {
+        if ($PolicyStore -ne 'PersistentStore') { throw 'Wrong firewall policy store' }
+        [pscustomobject]@{Name='Public';Enabled=$true}
+    }
     function Get-NetTCPConnection {
         [pscustomobject]@{ State='Listen';LocalAddress='0.0.0.0';LocalPort=80;OwningProcess=55 }
         [pscustomobject]@{ State='Established';LocalAddress='10.200.30.40';LocalPort=81;OwningProcess=55 }
@@ -45,7 +48,9 @@ try {
         Assert ($global:DatTestCimCalls.Count -eq 1 -and $global:DatTestCimCalls[0] -eq 'Win32_Processor') 'Quick CPU ran unrelated providers'
         $audit = & $entry -Audit -Section Defender,Firewall,TcpListeners,UdpBindings -SnapshotPath 'baseline.json'
         Assert (($audit.Checks | Where-Object Id -eq Defender).Status -eq 'Not checked') 'Provider error looked successful'
-        Assert (($audit.Checks | Where-Object Id -eq Firewall).Rows[0].Enabled) 'Independent firewall collector missing'
+        $firewall = $audit.Checks | Where-Object Id -eq Firewall
+        Assert ($firewall.Rows[0].Enabled) 'Local firewall profiles were not collected from PersistentStore'
+        Assert ($firewall.Label -match 'PersistentStore') 'Firewall result did not label its policy store'
         $tcp = ($audit.Checks | Where-Object Id -eq TcpListeners).Rows
         Assert ($tcp.Count -eq 1 -and $tcp[0].ProcessName -eq 'SECRET-PROCESS') 'TCP filtering or owner lookup'
         $udp = ($audit.Checks | Where-Object Id -eq UdpBindings).Rows

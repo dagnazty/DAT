@@ -5,7 +5,7 @@ function Get-DatDefender {
 }
 
 function Get-DatFirewall {
-    $profiles = @(Get-NetFirewallProfile)
+    $profiles = @(Get-NetFirewallProfile -PolicyStore PersistentStore)
     if (-not $profiles.Count) { throw 'No firewall profiles returned.' }
     $profiles | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction
 }
