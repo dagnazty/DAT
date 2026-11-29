@@ -178,7 +178,7 @@ function New-DatCompareSchedule {
         }
         Write-DatCompareJson (Join-Path $dir 'job.json') $job
         # No -Force, no credential storage, and no immediate run.
-        $null = Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'DAT Scheduled Audit: baseline comparison'
+        $null = Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'DAT Scheduled Compare: baseline comparison'
     } catch {
         Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
         throw
@@ -196,5 +196,27 @@ function Get-DatCompareSchedules {
                 [pscustomobject]@{ Id=$dir.Name; TaskName=$job.TaskName; Frequency=$job.Frequency; Time=$job.Time; Day=$job.Day; LocalAlerts=$job.LocalAlerts }
             }
         } catch { Write-Warning 'A scheduled comparison configuration could not be read.' }
+    }
+}
+
+function Get-DatRegisteredCompareTask {
+    param($Job)
+    $task = Get-ScheduledTask -TaskName $Job.TaskName -TaskPath '\' -ErrorAction Stop
+    $expected = New-DatCompareScheduleAction $Job.Id
+    if ($task.Description -ne 'DAT Scheduled Compare: baseline comparison' -or
+        @($task.Actions).Count -ne 1 -or [IO.Path]::GetFullPath($task.Actions[0].Execute) -ne [IO.Path]::GetFullPath($expected.Execute) -or
+        $task.Actions[0].Arguments -cne $expected.Arguments) {
+        throw 'The Windows task action does not match this saved comparison.'
+    }
+    $task
+}
+
+function Set-DatCompareScheduleState {
+    param($Job, [ValidateSet('Pause','Resume','Remove')][string]$Action)
+    $task = Get-DatRegisteredCompareTask $Job
+    switch ($Action) {
+        'Pause'  { $null = Disable-ScheduledTask -InputObject $task -ErrorAction Stop }
+        'Resume' { $null = Enable-ScheduledTask -InputObject $task -ErrorAction Stop }
+        'Remove' { Unregister-ScheduledTask -InputObject $task -Confirm:$false -ErrorAction Stop }
     }
 }

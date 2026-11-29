@@ -10,6 +10,7 @@ $null = New-Item -Path $temp -ItemType Directory
 $oldAppData = $env:LOCALAPPDATA
 $env:LOCALAPPDATA = $temp
 $count = 0
+$registeredJob = $null
 
 function Assert($Condition,[string]$Message) {
     if (-not $Condition) { throw $Message }
@@ -101,20 +102,32 @@ try {
         Assert ($native.Code -eq 0 -and -not $native.Error) "Legacy native process failed: $($native.Error)"
         Assert ($native.Output -match '\[OK\] SystemUptime' -and $native.Output -match '\[OK\] RunningProcesses' -and $native.Output -match 'Collected 2 of 2 requested checks; 0 failed') "Did not execute both selected collectors: $($native.Output)"
 
-        $id = [guid]::NewGuid().ToString('N')
-        $pinned = Join-Path (Get-DatCompareJobDirectory $id) 'baseline.json'
-        $null = New-Item -ItemType Directory -Force -Path (Split-Path $pinned -Parent)
+        $source = Join-Path $temp 'private baseline with spaces.json'
         $capture = Invoke-DatCompareCollection @('TcpListeners','UdpBindings')
         Assert (@($capture.Checks | Where-Object Status -eq 'Collected').Count -eq 2) 'Could not collect harmless endpoint checks'
-        Write-DatCompareJson $pinned $capture
-        $preview = & $runner -Preview -Baseline $pinned -Section @('TcpListeners','UdpBindings')
+        Write-DatCompareJson $source $capture
+        $preview = & $runner -Preview -Baseline $source -Section @('TcpListeners','UdpBindings')
         Assert ($preview.Requested -eq 2 -and $preview.Collected -eq 2) 'Live preview did not collect both checks'
-        $statePath = Join-Path (Split-Path $pinned -Parent) 'state.json'
-        Assert (-not (Test-Path -LiteralPath $statePath)) 'Preview created job state'
-        $jobFile = Join-Path (Split-Path $pinned -Parent) 'job.json'
-        Write-DatCompareJson $jobFile @{Version=1;Sections=@('TcpListeners','UdpBindings');LocalAlerts=$false;BaselineHash=(Get-FileHash -LiteralPath $pinned).Hash}
+        Assert (-not (Test-Path -LiteralPath (Get-DatCompareJobRoot))) 'Preview created job storage'
+        $name = 'CI ' + [guid]::NewGuid().ToString('N')
+        $testDay = (Get-Date).AddDays(1).DayOfWeek
+        $registeredJob = New-DatCompareSchedule -Name $name -Frequency Weekly -Day $testDay -Time '08:30' -BaselinePath $source -Section @('TcpListeners','UdpBindings')
+        $task = Get-DatRegisteredCompareTask $registeredJob
+        Assert ($task.Triggers[0].DaysOfWeek -eq (1 -shl [int]$testDay)) 'Weekly task not registered for the selected day'
+        $saved = @(Get-DatCompareSchedules)
+        Assert ($saved.Count -eq 1 -and $saved[0].Day -eq [string]$testDay -and -not $saved[0].LocalAlerts) 'Wrong job or settings in local registry'
+        Assert-Throws { New-DatCompareSchedule -Name $name -Frequency Daily -Time '08:30' -BaselinePath $source -Section @('TcpListeners') } 'already in use'
+        $dir = Get-DatCompareJobDirectory $registeredJob.Id
+        $statePath = Join-Path $dir 'state.json'
+        Assert (-not (Test-Path -LiteralPath $statePath)) 'Creating the task ran it immediately'
+        $pinned = Join-Path $dir 'baseline.json'
+        Assert ((Test-Path -LiteralPath $pinned) -and ($source -ne $pinned)) 'No separate job-owned baseline'
         (Get-Item -LiteralPath $pinned).LastWriteTime = (Get-Date).AddDays(-60)
-        $action = New-DatCompareScheduleAction $id
+        $action = $task.Actions[0]
+        Set-DatCompareScheduleState -Job $registeredJob -Action Pause
+        Assert ((Get-DatRegisteredCompareTask $registeredJob).State -eq 'Disabled') 'Job did not pause'
+        Set-DatCompareScheduleState -Job $registeredJob -Action Resume
+        Assert ((Get-DatRegisteredCompareTask $registeredJob).State -ne 'Disabled') 'Job did not resume'
         $native = Invoke-NativeAction $action.Execute $action.Arguments
         Assert ($native.Code -eq 0 -and -not $native.Error) "New scheduled action failed: $($native.Error)"
         $persisted = Read-DatCompareJson $statePath
@@ -149,8 +162,15 @@ try {
             Assert ($script:DatSchedStatus.Text -match 'Preview only' -and $script:DatSchedOutput.Text -match '2/2 checks collected') $script:DatSchedStatus.Text
             Assert ((Read-DatCompareJson $statePath).LastRun.Status -eq 'Failed') 'GUI preview overwrote actual scheduled run'
         } finally { $form.Dispose() }
+        Set-DatCompareScheduleState -Job $registeredJob -Action Remove
+        Assert (Test-Path -LiteralPath $pinned) 'Removing schedule deleted the private baseline'
+        $registeredJob = $null
     }
 } finally {
+    if ($registeredJob) {
+        try { Set-DatCompareScheduleState -Job $registeredJob -Action Remove }
+        catch { Write-Warning "Could not remove the disposable CI task: $_" }
+    }
     $env:LOCALAPPDATA = $oldAppData
     Remove-Item -LiteralPath $temp -Recurse -Force
 }

@@ -52,7 +52,7 @@ function New-ScheduledAudit {
     $arguments = Get-DatLegacyTaskArguments $scriptPath $TaskName $EnabledChecks -EnableEmailAlerts:$EnableEmailAlerts
 
     # Do not unregister the previous task before a replacement succeeds.
-    $existing = Get-ScheduledTask -TaskPath '\' -ErrorAction Stop | Where-Object TaskName -eq $TaskName
+    $existing = Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -eq '\' -and $_.TaskName -eq $TaskName }
     if ($existing -and (-not $Force -or $existing.Description -notlike 'DAT Scheduled Audit:*')) {
         throw "Task '$TaskName' already exists. Only DAT audit tasks can be replaced with -Force."
     }

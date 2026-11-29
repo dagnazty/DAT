@@ -100,7 +100,9 @@ Add-DatScheduleLabel $history 'Saved jobs' 81
 $script:DatSchedJobs = Add-DatScheduleChoice $history 'Saved comparison jobs' 315 @()
 $script:DatSchedJobs.DisplayMember = 'TaskName'
 $script:DatSchedRefresh = New-DatCompareButton 'Refresh last run' 130
-$history.Controls.Add($script:DatSchedRefresh)
+$script:DatSchedToggle = New-DatCompareButton 'Pause' 90
+$script:DatSchedRemove = New-DatCompareButton 'Remove schedule...' 143
+$history.Controls.AddRange([System.Windows.Forms.Control[]]@($script:DatSchedRefresh,$script:DatSchedToggle,$script:DatSchedRemove))
 $infoRow = Add-DatScheduleRow 7
 $script:DatSchedStatus = New-Object System.Windows.Forms.Label
 $script:DatSchedStatus.Size = [System.Drawing.Size]::new(950,25)
@@ -121,13 +123,22 @@ $datSchedLayout.Controls.Add($script:DatSchedOutput,0,9)
 function Update-DatScheduleSummary {
     $script:DatSchedOutput.Clear()
     $script:DatSchedAlert.Text = ''
+    $script:DatSchedToggle.Enabled = $false
+    $script:DatSchedRemove.Enabled = $false
     $job = $script:DatSchedJobs.SelectedItem
     if (-not $job) { return }
     try {
         try {
-            $task = Get-ScheduledTask -TaskName $job.TaskName -TaskPath '\' -ErrorAction Stop
+            $task = Get-DatRegisteredCompareTask $job
             $taskInfo = "Task status: $($task.State)."
-        } catch { $taskInfo = 'No readable Windows task. It may have been removed.' }
+            $script:DatSchedToggle.Text = if ($task.State -eq 'Disabled') { 'Resume' } else { 'Pause' }
+            $script:DatSchedToggle.Enabled = $true
+            $script:DatSchedRemove.Enabled = $true
+            $timing = $task | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue
+            if ($timing.NextRunTime.Year -gt 2000 -and $task.State -ne 'Disabled') {
+                $taskInfo += " Next run: $($timing.NextRunTime.ToString('g'))."
+            }
+        } catch { $taskInfo = 'No matching Windows task. It may have been removed.' }
         $path = Join-Path (Get-DatCompareJobDirectory $job.Id) 'state.json'
         $state = if (Test-Path -LiteralPath $path) { Read-DatCompareJson $path }
         $day = if ($job.Frequency -eq 'Weekly') { ", $($job.Day)" }
@@ -162,6 +173,24 @@ function Update-DatScheduleJobs {
 
 $script:DatSchedJobs.Add_SelectedIndexChanged({ Update-DatScheduleSummary })
 $script:DatSchedRefresh.Add_Click({ Update-DatScheduleJobs })
+$script:DatSchedToggle.Add_Click({
+    try {
+        Set-DatCompareScheduleState -Job $script:DatSchedJobs.SelectedItem -Action $script:DatSchedToggle.Text
+        Update-DatScheduleSummary
+    } catch { $script:DatSchedStatus.Text = "Schedule not changed: $($_.Exception.Message)" }
+})
+$script:DatSchedRemove.Add_Click({
+    $job = $script:DatSchedJobs.SelectedItem
+    if (-not $job) { return }
+    $answer = [System.Windows.Forms.MessageBox]::Show($form,
+        "Remove the Windows task for $($job.TaskName)? Its baseline and last-run record will be kept.",
+        'Remove schedule', 'YesNo', 'Warning')
+    if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    try {
+        Set-DatCompareScheduleState -Job $job -Action Remove
+        Update-DatScheduleSummary
+    } catch { $script:DatSchedStatus.Text = "Schedule not removed: $($_.Exception.Message)" }
+})
 $datSchedPage.Add_Enter({ Update-DatScheduleJobs })
 $script:DatSchedPreview.Add_Click({
     $form.UseWaitCursor = $true
