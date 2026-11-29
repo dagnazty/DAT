@@ -76,7 +76,7 @@ try {
             $script:DatCompareCapture.PerformClick()
             Assert ((Test-Path -LiteralPath $captureFile) -and $script:DatCompareBaseline.Text -eq $captureFile) $script:DatCompareStatus.Text
             $contents = Get-Content -Raw -Encoding UTF8 -LiteralPath $captureFile | ConvertFrom-Json
-            Assert ($contents.Checks.Count -eq 7) 'GUI capture did not select exactly the comparable checks'
+            Assert ($contents.Checks.Count -eq 8) 'GUI capture did not select exactly the comparable checks'
             $script:DatCompareBaseline.Text = $baseline
             $script:DatCompareCurrent.Text = $current
             $script:DatCompareRun.PerformClick()

@@ -1,3 +1,20 @@
+function Get-DatLegacyTaskArguments {
+    param([string]$ScriptPath,[string]$TaskName,[string[]]$EnabledChecks,[switch]$EnableEmailAlerts)
+    if ($TaskName -match '[\x00-\x1f<>:"/\\|?*]' -or -not $TaskName.Trim() -or $TaskName -like 'DAT-Compare-*') {
+        throw 'Invalid or reserved DAT task name.'
+    }
+    if ($ScriptPath -match '[\x00-\x1f"]' -or -not $ScriptPath.EndsWith('.ps1',[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Invalid scheduled audit script path.'
+    }
+    if (-not $EnabledChecks.Count -or @($EnabledChecks | Where-Object { $_ -cnotmatch '^[A-Za-z][A-Za-z0-9]*$' }).Count) {
+        throw 'Choose one or more valid audit check IDs.'
+    }
+    # Windows PowerShell -File binds native arguments as strings, not array expressions.
+    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -TaskName "{1}" -EnabledChecksCsv "{2}"' -f $ScriptPath,$TaskName,($EnabledChecks -join ',')
+    if ($EnableEmailAlerts) { $arguments += ' -EnableEmailAlerts' }
+    $arguments
+}
+
 function New-ScheduledAudit {
     param (
         [Parameter(Mandatory)]
@@ -31,14 +48,13 @@ function New-ScheduledAudit {
         throw "Time must be in HH:mm format (e.g., 09:00)"
     }
 
-    # Check if task exists
-    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-        if ($Force) {
-            Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
-        }
-        else {
-            throw "Task '$TaskName' already exists. Use -Force to overwrite."
-        }
+    $scriptPath = Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath "Run-ScheduledAudit.ps1"
+    $arguments = Get-DatLegacyTaskArguments $scriptPath $TaskName $EnabledChecks -EnableEmailAlerts:$EnableEmailAlerts
+
+    # Do not unregister the previous task before a replacement succeeds.
+    $existing = Get-ScheduledTask -TaskPath '\' -ErrorAction Stop | Where-Object TaskName -eq $TaskName
+    if ($existing -and (-not $Force -or $existing.Description -notlike 'DAT Scheduled Audit:*')) {
+        throw "Task '$TaskName' already exists. Only DAT audit tasks can be replaced with -Force."
     }
 
     # Calculate trigger
@@ -49,20 +65,10 @@ function New-ScheduledAudit {
         "Monthly" { New-ScheduledTaskTrigger -Monthly -At $triggerTime -DaysOfWeek (Get-Date).DayOfWeek -WeeksOfMonth First }
     }
 
-    # Build action
-    $scriptPath = Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath "Run-ScheduledAudit.ps1"
-    
-    # Construct arguments string
-    $checksString = $EnabledChecks -join "','"
-    $arguments = "-ExecutionPolicy Bypass -File `"$scriptPath`" -TaskName `"$TaskName`" -EnabledChecks @('$checksString')"
-    if ($EnableEmailAlerts) {
-        $arguments += " -EnableEmailAlerts"
-    }
-    
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments
 
     # Register task
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Description "DAT Scheduled Audit: $TaskName" | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -TaskPath '\' -Action $action -Trigger $trigger -Description "DAT Scheduled Audit: $TaskName" -Force:([bool]$existing) -ErrorAction Stop | Out-Null
 
     Write-Host "Scheduled task '$TaskName' created successfully."
 }

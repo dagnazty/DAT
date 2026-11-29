@@ -1935,6 +1935,7 @@ $createPluginBtn.Add_Click({
     })
 
 . (Join-Path $script:ScriptRoot 'Gui/CompareTab.ps1')
+. (Join-Path $script:ScriptRoot 'Gui/ScheduledCompareTab.ps1')
 
 # WinForms records anchor offsets against the tab page's size at first layout,
 # but hidden tab pages sit at a default 200x100 until first shown - which

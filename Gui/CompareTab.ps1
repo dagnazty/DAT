@@ -192,7 +192,7 @@ $script:DatCompareCapture.Add_Click({
     $form.UseWaitCursor = $true
     try {
         $snapshot = & $script:DatCompareEntry -Audit -SnapshotPath $path -Section @(
-            'InstalledSoftware','Defender','Firewall','TcpListeners','UdpBindings','StartupRegistry','ScheduledTasks')
+            'InstalledSoftware','Defender','Firewall','TcpListeners','UdpBindings','StartupRegistry','ScheduledTasks','LocalAdministrators')
         if (-not $script:DatCompareBaseline.Text.Trim()) { $script:DatCompareBaseline.Text = $path }
         else { $script:DatCompareCurrent.Text = $path }
         $unavailable = @($snapshot.Checks | Where-Object Status -eq 'Not checked').Count
