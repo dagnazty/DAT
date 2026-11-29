@@ -31,7 +31,10 @@ function Get-SystemInformation {
     $systemServices = Get-Service | Where-Object { $_.Status -eq "Running" } | Select-Object Name, DisplayName, Status
 
     Write-Host "Gathering Installed Software Information..."
-    $installedSoftware = Get-CimInstance Win32_Product | Select-Object Name, Version, InstallDate
+    $installedSoftware = & {
+        . (Join-Path $PSScriptRoot 'Get-InstalledSoftware.ps1')
+        Get-InstalledSoftware | Select-Object Name, Version, InstallDate
+    }
 
     if (-not $NoSubCalls) {
         Write-Host "Gathering Security and Update Status..."

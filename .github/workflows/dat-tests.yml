@@ -1,0 +1,18 @@
+name: DAT tests
+on:
+  pull_request:
+  push:
+    branches: [mayhem]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell 7
+        shell: pwsh
+        run: ./Tests/Test-DatAuditSnapshots.ps1 -Live
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: ./Tests/Test-DatAuditSnapshots.ps1 -Live
